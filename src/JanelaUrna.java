@@ -1,295 +1,327 @@
-import java.awt.BorderLayout;
-import java.awt.CardLayout;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.GridBagLayout;
-import java.awt.Toolkit;
-import java.awt.event.ActionEvent;
-import java.awt.event.KeyEvent;
-import javax.swing.AbstractAction;
-import javax.swing.Box;
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JComponent;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JMenu;
-import javax.swing.JMenuBar;
-import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
-import javax.swing.JTextField;
-import javax.swing.KeyStroke;
-import javax.swing.SwingConstants;
-import javax.swing.Timer;
+import javax.swing.*;
+import java.awt.*;
+import java.io.File;
 
-/**
- * Janela da urna. Monta os painéis, recebe os cliques do teclado (Acoes),
- * repassa tudo ao ControladorVotacao e manda a tela se redesenhar.
- *
- * Duas "cartas" (CardLayout):
- *   - identificação: o mesário digita o título (ou o nome) do eleitor
- *   - votação: tela + teclado
- */
-public class JanelaUrna extends JFrame implements PainelTeclado.Acoes {
+public class JanelaUrna extends JFrame {
+    private Urna urna;
+    private Eleitor eleitorAtual = null;
+    private String numeroDigitado = "";
+    private boolean votoBranco = false;
 
-    private static final Color COR_CORPO = new Color(0xD9D7CE);
-    private static final String CARTA_IDENTIFICACAO = "identificacao";
-    private static final String CARTA_VOTACAO = "votacao";
-    private static final int MS_TELA_FIM = 3000;
-
-    private final ControladorVotacao controlador;
-    private final PainelTela tela;
-    private final CardLayout cartas = new CardLayout();
-    private final JPanel raiz = new JPanel(cartas);
-    private final JTextField campoTitulo = new JTextField(14);
-    private final JLabel rotuloErro = new JLabel(" ");
-
-    /** true enquanto um eleitor está na cabine (e ainda não apareceu o FIM). */
-    private boolean votando;
+    // Caixas de texto e rótulos da tela
+    private JTextField campoTitulo = new JTextField(12);
+    private JLabel lblEleitor = new JLabel();
+    private JLabel lblNumero = new JLabel();
+    private JLabel lblNome = new JLabel();
+    private JLabel lblPartido = new JLabel();
+    private JLabel lblAviso = new JLabel();
+    private JLabel lblFoto = new JLabel("", SwingConstants.CENTER);
 
     public JanelaUrna(Urna urna) {
-        super("Urna Eletrônica");
-        this.controlador = new ControladorVotacao(urna);
-        this.tela = new PainelTela(controlador, new SeletorImagemCandidato());
+        this.urna = urna;
 
-        JPanel painelVotacao = criarPainelVotacao();
-        raiz.add(criarPainelIdentificacao(), CARTA_IDENTIFICACAO);
-        raiz.add(painelVotacao, CARTA_VOTACAO);
-
-        setJMenuBar(criarMenu());
-        setContentPane(raiz);
-        instalarAtalhos(painelVotacao);
-
+        setTitle("Urna Eletrônica");
+        setSize(860, 480);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        pack();
-        setResizable(false);
-        setLocationRelativeTo(null);
-    }
+        setLocationRelativeTo(null); // Centraliza na tela
+        setLayout(new BorderLayout(10, 10));
 
-    // ------------------------------------------------------------ montagem
+        // 1. TOPO: Identificação do eleitor
+        JPanel topo = new JPanel();
+        topo.setBackground(Color.LIGHT_GRAY);
+        JButton btnLiberar = new JButton("Liberar Urna");
+        btnLiberar.addActionListener(e -> liberarUrna());
 
-    private JPanel criarPainelIdentificacao() {
-        JPanel fundo = new JPanel(new GridBagLayout());
-        fundo.setBackground(COR_CORPO);
+        topo.add(new JLabel("Título do Eleitor:"));
+        topo.add(campoTitulo);
+        topo.add(btnLiberar);
+        add(topo, BorderLayout.NORTH);
 
-        JLabel titulo = new JLabel("URNA ELETRÔNICA", SwingConstants.CENTER);
-        titulo.setFont(new Font("SansSerif", Font.BOLD, 34));
-        titulo.setAlignmentX(0.5f);
+        // 2. CENTRO: Visor da urna (textos na esquerda + foto na direita)
+        JPanel visor = new JPanel(new BorderLayout(10, 10));
+        visor.setBackground(Color.WHITE);
+        visor.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY, 3));
 
-        JLabel instrucao = new JLabel("Mesário: digite o título ou o nome do eleitor para liberar a urna");
-        instrucao.setFont(new Font("SansSerif", Font.PLAIN, 15));
-        instrucao.setAlignmentX(0.5f);
+        JPanel textos = new JPanel(new GridLayout(5, 1));
+        textos.setBackground(Color.WHITE);
 
-        campoTitulo.setFont(new Font("SansSerif", Font.BOLD, 24));
-        campoTitulo.setHorizontalAlignment(JTextField.CENTER);
-        campoTitulo.setMaximumSize(new Dimension(400, 44));
-        campoTitulo.addActionListener(e -> liberarEleitor());
+        lblEleitor.setFont(new Font("Arial", Font.PLAIN, 15));
+        lblNumero.setFont(new Font("Arial", Font.BOLD, 28));
+        lblNome.setFont(new Font("Arial", Font.BOLD, 20));
+        lblPartido.setFont(new Font("Arial", Font.PLAIN, 18));
+        lblAviso.setFont(new Font("Arial", Font.ITALIC, 13));
 
-        JButton liberar = new JButton("Liberar urna");
-        liberar.setFont(new Font("SansSerif", Font.BOLD, 16));
-        liberar.setAlignmentX(0.5f);
-        liberar.addActionListener(e -> liberarEleitor());
+        textos.add(lblEleitor);
+        textos.add(lblNumero);
+        textos.add(lblNome);
+        textos.add(lblPartido);
+        textos.add(lblAviso);
 
-        rotuloErro.setForeground(new Color(0xB00020));
-        rotuloErro.setFont(new Font("SansSerif", Font.PLAIN, 14));
-        rotuloErro.setAlignmentX(0.5f);
+        // Espaço da foto do candidato
+        JPanel painelFoto = new JPanel();
+        painelFoto.setBackground(Color.WHITE);
+        painelFoto.setBorder(BorderFactory.createEmptyBorder(20, 10, 10, 15));
+        lblFoto.setPreferredSize(new Dimension(145, 180));
+        lblFoto.setBorder(BorderFactory.createLineBorder(Color.GRAY, 2));
+        painelFoto.add(lblFoto);
 
-        Box caixa = Box.createVerticalBox();
-        caixa.add(titulo);
-        caixa.add(Box.createVerticalStrut(24));
-        caixa.add(instrucao);
-        caixa.add(Box.createVerticalStrut(14));
-        caixa.add(campoTitulo);
-        caixa.add(Box.createVerticalStrut(14));
-        caixa.add(liberar);
-        caixa.add(Box.createVerticalStrut(14));
-        caixa.add(rotuloErro);
-        fundo.add(caixa);
-        return fundo;
-    }
+        visor.add(textos, BorderLayout.CENTER);
+        visor.add(painelFoto, BorderLayout.EAST);
+        add(visor, BorderLayout.CENTER);
 
-    private JPanel criarPainelVotacao() {
-        JPanel painel = new JPanel(new BorderLayout(20, 0));
-        painel.setBackground(COR_CORPO);
-        painel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-        painel.add(tela, BorderLayout.CENTER);
-        painel.add(new PainelTeclado(this), BorderLayout.EAST);
-        return painel;
-    }
+        // 3. DIREITA: Teclado numérico + ações
+        JPanel teclado = new JPanel(new BorderLayout(8, 8));
+        teclado.setPreferredSize(new Dimension(280, 350));
 
-    private JMenuBar criarMenu() {
-        JMenuItem novoEleitor = new JMenuItem("Cadastrar eleitor...");
-        novoEleitor.addActionListener(e -> cadastrarEleitor());
-        JMenuItem novoCandidato = new JMenuItem("Cadastrar candidato...");
-        novoCandidato.addActionListener(e -> cadastrarCandidato());
-        JMenuItem boletim = new JMenuItem("Emitir boletim de urna");
-        boletim.addActionListener(e -> emitirBoletim());
-
-        JMenu menu = new JMenu("Mesário");
-        menu.add(novoEleitor);
-        menu.add(novoCandidato);
-        menu.addSeparator();
-        menu.add(boletim);
-
-        JMenuBar barra = new JMenuBar();
-        barra.add(menu);
-        return barra;
-    }
-
-    /**
-     * Teclado físico: 0-9 (também o numérico), B = branco, Backspace = corrige,
-     * Enter = confirma. Os atalhos ficam no painel de votação, então só valem
-     * quando ele está visível (não atrapalham a digitação do título).
-     */
-    private void instalarAtalhos(JPanel painelVotacao) {
-        for (int d = 0; d <= 9; d++) {
-            final int numero = d;
-            atalho(painelVotacao, KeyEvent.VK_0 + d, "d" + d, () -> digito(numero));
-            atalho(painelVotacao, KeyEvent.VK_NUMPAD0 + d, "n" + d, () -> digito(numero));
+        JPanel numeros = new JPanel(new GridLayout(4, 3, 6, 6));
+        for (int i = 1; i <= 9; i++) {
+            int digito = i;
+            JButton btn = criarBotao(String.valueOf(digito), Color.DARK_GRAY, Color.WHITE);
+            btn.addActionListener(e -> digitar(digito));
+            numeros.add(btn);
         }
-        atalho(painelVotacao, KeyEvent.VK_B, "branco", this::branco);
-        atalho(painelVotacao, KeyEvent.VK_BACK_SPACE, "corrige", this::corrige);
-        atalho(painelVotacao, KeyEvent.VK_ENTER, "confirma", this::confirma);
-    }
+        numeros.add(new JLabel("")); // espaço vazio
+        JButton btnZero = criarBotao("0", Color.DARK_GRAY, Color.WHITE);
+        btnZero.addActionListener(e -> digitar(0));
+        numeros.add(btnZero);
+        numeros.add(new JLabel("")); // espaço vazio
 
-    private void atalho(JPanel painel, int tecla, String nome, Runnable acao) {
-        painel.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(tecla, 0), nome);
-        painel.getActionMap().put(nome, new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                acao.run();
+        JPanel acoes = new JPanel(new GridLayout(1, 3, 6, 6));
+        acoes.setPreferredSize(new Dimension(280, 50));
+
+        JButton btnBranco = criarBotao("BRANCO", Color.WHITE, Color.BLACK);
+        btnBranco.addActionListener(e -> {
+            if (eleitorAtual != null) {
+                numeroDigitado = "";
+                votoBranco = true;
+                atualizarTela();
             }
         });
-    }
 
-    // ------------------------------------------------------------ fluxo da votação
-
-    private void liberarEleitor() {
-        String erro = controlador.liberarEleitor(campoTitulo.getText());
-        if (erro != null) {
-            rotuloErro.setText(erro);
-            campoTitulo.selectAll();
-            return;
-        }
-        rotuloErro.setText(" ");
-        campoTitulo.setText("");
-        votando = true;
-        tela.setFim(false);
-        cartas.show(raiz, CARTA_VOTACAO);
-    }
-
-    @Override
-    public void digito(int numero) {
-        if (!votando) {
-            return;
-        }
-        controlador.digitar(numero);
-        tela.atualizar();
-    }
-
-    @Override
-    public void branco() {
-        if (!votando) {
-            return;
-        }
-        controlador.branco();
-        tela.atualizar();
-    }
-
-    @Override
-    public void corrige() {
-        if (!votando) {
-            return;
-        }
-        controlador.corrige();
-        tela.atualizar();
-    }
-
-    @Override
-    public void confirma() {
-        if (!votando || !controlador.podeConfirmar()) {
-            return;
-        }
-        if (!controlador.confirma()) {
-            JOptionPane.showMessageDialog(this, "Não foi possível computar o voto.",
-                    "Erro", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        votando = false;
-        Toolkit.getDefaultToolkit().beep();
-        tela.setFim(true);
-
-        Timer volta = new Timer(MS_TELA_FIM, e -> {
-            cartas.show(raiz, CARTA_IDENTIFICACAO);
-            campoTitulo.requestFocusInWindow();
+        JButton btnCorrige = criarBotao("CORRIGE", Color.ORANGE, Color.BLACK);
+        btnCorrige.addActionListener(e -> {
+            numeroDigitado = "";
+            votoBranco = false;
+            atualizarTela();
         });
-        volta.setRepeats(false);
-        volta.start();
+
+        JButton btnConfirma = criarBotao("CONFIRMA", new Color(40, 160, 70), Color.WHITE);
+        btnConfirma.addActionListener(e -> confirmarVoto());
+
+        acoes.add(btnBranco);
+        acoes.add(btnCorrige);
+        acoes.add(btnConfirma);
+
+        teclado.add(numeros, BorderLayout.CENTER);
+        teclado.add(acoes, BorderLayout.SOUTH);
+        add(teclado, BorderLayout.EAST);
+
+        // 4. RODAPÉ: Colinha, Cadastros e Boletim
+        JPanel rodape = new JPanel();
+
+        JButton btnColinha = new JButton("Colinha (Ver Candidatos)");
+        btnColinha.addActionListener(e -> JOptionPane.showMessageDialog(this, urna.listarCandidatos()));
+
+        JButton btnNovoEleitor = new JButton("Cadastrar Eleitor");
+        btnNovoEleitor.addActionListener(e -> cadastrarEleitor());
+
+        JButton btnNovoCand = new JButton("Cadastrar Candidato");
+        btnNovoCand.addActionListener(e -> cadastrarCandidato());
+
+        JButton btnBoletim = new JButton("Boletim de Urna");
+        btnBoletim.addActionListener(e -> JOptionPane.showMessageDialog(this, urna.gerarTextoBoletim()));
+
+        rodape.add(btnColinha);
+        rodape.add(btnNovoEleitor);
+        rodape.add(btnNovoCand);
+        rodape.add(btnBoletim);
+        add(rodape, BorderLayout.SOUTH);
+
+        atualizarTela();
     }
 
-    // ------------------------------------------------------------ menu do mesário
+    // Método auxiliar só para não repetir código de cor e fonte nos botões
+    private JButton criarBotao(String texto, Color fundo, Color letra) {
+        JButton btn = new JButton(texto);
+        btn.setBackground(fundo);
+        btn.setForeground(letra);
+        btn.setFont(new Font("Arial", Font.BOLD, 14));
+        btn.setOpaque(true);
+        return btn;
+    }
+
+    // --- FOTOS ---
+
+    private void mostrarFoto(int numero) {
+        lblFoto.setVisible(true);
+
+        File arquivo = new File("fotos/" + numero + ".jpg");
+        if (!arquivo.exists()) {
+            arquivo = new File("fotos/" + numero + ".png");
+        }
+
+        if (arquivo.exists()) {
+            ImageIcon icone = new ImageIcon(arquivo.getPath());
+            Image imagemAjustada = icone.getImage().getScaledInstance(140, 175, Image.SCALE_SMOOTH);
+            lblFoto.setIcon(new ImageIcon(imagemAjustada));
+            lblFoto.setText("");
+        } else {
+            lblFoto.setIcon(null);
+            lblFoto.setText("Sem foto");
+        }
+    }
+
+    private void limparFoto() {
+        lblFoto.setIcon(null);
+        lblFoto.setText("");
+        lblFoto.setVisible(false);
+    }
+
+    // --- LÓGICA DOS BOTÕES ---
+
+    private void liberarUrna() {
+        String titulo = campoTitulo.getText().trim();
+        Eleitor eleitor = urna.buscarEleitor(titulo);
+
+        if (eleitor == null) {
+            JOptionPane.showMessageDialog(this, "Eleitor não encontrado! Cadastre primeiro.");
+            return;
+        }
+        if (eleitor.isJaVotou()) {
+            JOptionPane.showMessageDialog(this, "O eleitor " + eleitor.getNome() + " já votou!");
+            return;
+        }
+
+        eleitorAtual = eleitor;
+        numeroDigitado = "";
+        votoBranco = false;
+        campoTitulo.setText("");
+        atualizarTela();
+    }
+
+    private void digitar(int numero) {
+        if (eleitorAtual == null || votoBranco || numeroDigitado.length() >= 2) {
+            return;
+        }
+        numeroDigitado += numero;
+        atualizarTela();
+    }
+
+    private void confirmarVoto() {
+        if (eleitorAtual == null) {
+            return;
+        }
+        if (!votoBranco && numeroDigitado.length() < 2) {
+            JOptionPane.showMessageDialog(this, "Digite os 2 números do candidato ou aperte BRANCO.");
+            return;
+        }
+
+        int numeroFinal;
+        if (votoBranco) {
+            numeroFinal = 0; // Na Urna, 0 representa BRANCO
+        } else {
+            numeroFinal = Integer.parseInt(numeroDigitado);
+            if (numeroFinal == 0) {
+                numeroFinal = -1; // Se digitou "00", vira NULO
+            }
+        }
+
+        urna.votar(eleitorAtual.getTitulo(), numeroFinal);
+        JOptionPane.showMessageDialog(this, "FIM! Voto registrado com sucesso.");
+
+        // Trava a urna novamente para o próximo eleitor
+        eleitorAtual = null;
+        numeroDigitado = "";
+        votoBranco = false;
+        atualizarTela();
+    }
+
+    private void atualizarTela() {
+        if (eleitorAtual == null) {
+            lblEleitor.setText("  URNA BLOQUEADA");
+            lblNumero.setText("  Aguardando eleitor...");
+            lblNome.setText("  Digite seu título acima e clique em 'Liberar Urna'.");
+            lblPartido.setText("");
+            lblAviso.setText("  Dica: clique em 'Colinha' abaixo para ver os candidatos.");
+            limparFoto();
+            return;
+        }
+
+        lblEleitor.setText("  Eleitor: " + eleitorAtual.getNome());
+
+        if (votoBranco) {
+            lblNumero.setText("  VOTO EM BRANCO");
+            lblNome.setText("");
+            lblPartido.setText("");
+            lblAviso.setText("  Aperte CONFIRMA ou CORRIGE.");
+            limparFoto();
+            return;
+        }
+
+        lblNumero.setText("  Número: " + numeroDigitado);
+
+        if (numeroDigitado.length() < 2) {
+            lblNome.setText("");
+            lblPartido.setText("");
+            lblAviso.setText("  Digite os 2 números do candidato ou aperte BRANCO.");
+            limparFoto();
+        } else {
+            int num = Integer.parseInt(numeroDigitado);
+            Candidato cand = urna.buscarCandidato(num);
+
+            if (cand != null) {
+                lblNome.setText("  Nome: " + cand.getNome());
+                lblPartido.setText("  Partido: " + cand.getPartido());
+                mostrarFoto(cand.getNumero());
+            } else {
+                lblNome.setText("  NÚMERO ERRADO");
+                lblPartido.setText("  VOTO NULO");
+                limparFoto();
+            }
+            lblAviso.setText("  Aperte CONFIRMA ou CORRIGE.");
+        }
+    }
 
     private void cadastrarEleitor() {
-        if (eleitorNaCabine()) {
+        String nome = JOptionPane.showInputDialog(this, "Nome do eleitor:");
+        if (nome == null || nome.trim().isEmpty()) return;
+
+        String titulo = JOptionPane.showInputDialog(this, "Número do título:");
+        if (titulo == null || titulo.trim().isEmpty()) return;
+
+        if (urna.buscarEleitor(titulo.trim()) != null) {
+            JOptionPane.showMessageDialog(this, "Já existe um eleitor com esse título!");
             return;
         }
-        JTextField nome = new JTextField(20);
-        JTextField titulo = new JTextField(20);
-        Object[] campos = {"Nome completo:", nome, "Número do título:", titulo};
-        if (confirmar(campos, "Cadastrar eleitor")) {
-            mostrarResultado(controlador.cadastrarEleitor(nome.getText(), titulo.getText()),
-                    "Eleitor cadastrado.");
-        }
+
+        urna.cadastrarEleitor(new Eleitor(nome.trim(), titulo.trim()));
+        JOptionPane.showMessageDialog(this, "Eleitor cadastrado com sucesso!");
     }
 
     private void cadastrarCandidato() {
-        if (eleitorNaCabine()) {
-            return;
-        }
-        JTextField nome = new JTextField(20);
-        JTextField numero = new JTextField(20);
-        JTextField partido = new JTextField(20);
-        Object[] campos = {
-                "Nome do candidato:", nome,
-                "Número (" + ControladorVotacao.DIGITOS + " dígitos):", numero,
-                "Partido:", partido
-        };
-        if (confirmar(campos, "Cadastrar candidato")) {
-            mostrarResultado(controlador.cadastrarCandidato(nome.getText(), numero.getText(), partido.getText()),
-                    "Candidato cadastrado.");
-        }
-    }
+        String nome = JOptionPane.showInputDialog(this, "Nome do candidato:");
+        if (nome == null || nome.trim().isEmpty()) return;
 
-    private void emitirBoletim() {
-        JTextArea texto = new JTextArea(controlador.gerarBoletim(), 14, 52);
-        texto.setEditable(false);
-        texto.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
-        JOptionPane.showMessageDialog(this, new JScrollPane(texto), "Boletim de Urna",
-                JOptionPane.PLAIN_MESSAGE);
-    }
+        String numTexto = JOptionPane.showInputDialog(this, "Número do candidato (2 dígitos, ex: 15):");
+        if (numTexto == null || numTexto.trim().isEmpty()) return;
 
-    private boolean confirmar(Object[] campos, String titulo) {
-        return JOptionPane.showConfirmDialog(this, campos, titulo,
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION;
-    }
+        String partido = JOptionPane.showInputDialog(this, "Partido:");
+        if (partido == null || partido.trim().isEmpty()) return;
 
-    private void mostrarResultado(String erro, String sucesso) {
-        if (erro != null) {
-            JOptionPane.showMessageDialog(this, erro, "Não foi possível cadastrar", JOptionPane.ERROR_MESSAGE);
-        } else {
-            JOptionPane.showMessageDialog(this, sucesso, "Pronto", JOptionPane.INFORMATION_MESSAGE);
+        try {
+            int numero = Integer.parseInt(numTexto.trim());
+            if (numero < 10 || numero > 99) {
+                JOptionPane.showMessageDialog(this, "Digite um número entre 10 e 99.");
+                return;
+            }
+            if (urna.buscarCandidato(numero) != null) {
+                JOptionPane.showMessageDialog(this, "Já existe um candidato com esse número!");
+                return;
+            }
+            urna.cadastrarCandidato(new Candidato(nome.trim(), numero, partido.trim()));
+            JOptionPane.showMessageDialog(this, "Candidato cadastrado com sucesso!");
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Digite apenas números no campo de número!");
         }
-    }
-
-    private boolean eleitorNaCabine() {
-        if (votando) {
-            JOptionPane.showMessageDialog(this, "Aguarde: há um eleitor votando.",
-                    "Urna em uso", JOptionPane.WARNING_MESSAGE);
-        }
-        return votando;
     }
 }

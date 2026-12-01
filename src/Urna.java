@@ -60,13 +60,26 @@ public class Urna {
         return true;
     }
 
-    public void emitirBoletimDeUrna() {
-        System.out.println("\n=== BOLETIM DE URNA ===");
+
+    public String listarCandidatos() {
+        String lista = "=== COLINHA DE CANDIDATOS ===\n\n";
         for (Candidato c : candidatos.values()) {
-            System.out.println("Candidato: " + c.getNome() + " (" + c.getPartido() + ") - Votos: " + c.getVotos());
+            lista += c.getNumero() + " - " + c.getNome() + " (" + c.getPartido() + ")\n";
         }
-        System.out.println("Votos Brancos: " + votosBrancos);
-        System.out.println("Votos Nulos: " + votosNulos);
-        System.out.println("=======================\n");
+        return lista;
+    }
+
+    public String gerarTextoBoletim() {
+        String texto = "=== BOLETIM DE URNA ===\n\n";
+        for (Candidato c : candidatos.values()) {
+            texto += c.getNome() + " (" + c.getPartido() + ") - Votos: " + c.getVotos() + "\n";
+        }
+        texto += "\nVotos Brancos: " + votosBrancos + "\n";
+        texto += "Votos Nulos: " + votosNulos;
+        return texto;
+    }
+
+    public void emitirBoletimDeUrna() {
+        System.out.println("\n" + gerarTextoBoletim() + "\n");
     }
 }
