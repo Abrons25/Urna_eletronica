@@ -22,21 +22,21 @@ public class Main {
         Urna urna = new Urna(bancoFirebase);
 
         // Candidatos a Governador
-        urna.cadastrarCandidato(new Candidato("Carlos Mendes", 10, "Partido da Educacao", Urna.CARGO_GOVERNADOR));
-        urna.cadastrarCandidato(new Candidato("Fernanda Lima", 20, "Partido da Saude", Urna.CARGO_GOVERNADOR));
-        urna.cadastrarCandidato(new Candidato("Roberto Alves", 30, "Partido da Inovacao", Urna.CARGO_GOVERNADOR));
+        urna.cadastrarCandidato(new Candidato("Marcos Vinicius", 10, "Partido da analise", Urna.CARGO_GOVERNADOR));
+        urna.cadastrarCandidato(new Candidato("Caio Eduardo", 20, "Partido da Coodenado", Urna.CARGO_GOVERNADOR));
+        urna.cadastrarCandidato(new Candidato("Osvaldo Andrade", 30, "Partido da Inovacao", Urna.CARGO_GOVERNADOR));
 
         // Candidatos a Presidente
-        urna.cadastrarCandidato(new Candidato("Nirton Afonso", 12, "Partido A", Urna.CARGO_PRESIDENTE));
-        urna.cadastrarCandidato(new Candidato("Taijara", 45, "Partido B", Urna.CARGO_PRESIDENTE));
-        urna.cadastrarCandidato(new Candidato("Vanessa Nascimento", 77, "Partido C", Urna.CARGO_PRESIDENTE));
-        urna.cadastrarCandidato(new Candidato("Jaison Santos", 51, "Partido D", Urna.CARGO_PRESIDENTE));
-        urna.cadastrarCandidato(new Candidato("Lucas Ferreira", 26, "Partido E", Urna.CARGO_PRESIDENTE));
+        urna.cadastrarCandidato(new Candidato("Nirton Afonso", 12, "Partido da Computaçao", Urna.CARGO_PRESIDENTE));
+        urna.cadastrarCandidato(new Candidato("Taijara", 45, "Partido dos dados", Urna.CARGO_PRESIDENTE));
+        urna.cadastrarCandidato(new Candidato("Vanessa Nascimento", 77, "Partido do Calculo", Urna.CARGO_PRESIDENTE));
+        urna.cadastrarCandidato(new Candidato("Jaison Santos", 51, "Partido Heiniken", Urna.CARGO_PRESIDENTE));
+        urna.cadastrarCandidato(new Candidato("Lucas Ferreira", 26, "Partido da Fisica", Urna.CARGO_PRESIDENTE));
 
         // Eleitores iniciais
-        urna.cadastrarEleitor(new Eleitor("Joao Silva", "111"));
-        urna.cadastrarEleitor(new Eleitor("Maria Souza", "222"));
-        urna.cadastrarEleitor(new Eleitor("Carlos Oliveira", "333"));
+        urna.cadastrarEleitor(new Eleitor("Guilherme Lima", "111"));
+        urna.cadastrarEleitor(new Eleitor("Gabriel Carvalho", "222"));
+        urna.cadastrarEleitor(new Eleitor("Abraao Sued", "333"));
 
         UrnaControlador controlador = new UrnaControlador(urna);
         JanelaUrna janela = new JanelaUrna(controlador);
