@@ -1,11 +1,21 @@
+/*
+ * Arquivo: Eleitor.java
+ * Descricao: Classe que representa um eleitor cadastrado na urna.
+ */
+package model;
+
+/**
+ * Armazena o titulo e o controle de votacao de cada eleitor.
+ */
 public class Eleitor extends Pessoa {
+
     private String titulo;
-    private boolean Votou;
+    private boolean jaVotou;
 
     public Eleitor(String nome, String titulo) {
         super(nome);
         this.titulo = titulo;
-        this.Votou = false;
+        this.jaVotou = false;
     }
 
     public String getTitulo() {
@@ -13,10 +23,10 @@ public class Eleitor extends Pessoa {
     }
 
     public boolean isJaVotou() {
-        return Votou;
+        return jaVotou;
     }
 
     public void registrarVoto() {
-        this.Votou = true;
+        this.jaVotou = true;
     }
 }
